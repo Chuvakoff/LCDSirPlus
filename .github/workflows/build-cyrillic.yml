@@ -1,0 +1,38 @@
+name: Build LCDSirPlus Cyrillic
+on:
+  push:
+    branches: [cyrillic-lcd]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust stable (MSVC)
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+          rustup override set stable-x86_64-pc-windows-msvc
+          rustc --version
+      - name: Test Russian glyphs
+        run: cargo test --locked --bin LCDSirPlus russian_cyrillic_glyphs_and_weekdays_render
+      - name: Build executable
+        run: cargo build --locked --release --bin LCDSirPlus
+      - name: Prepare executable and checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path artifact -Force | Out-Null
+          Copy-Item target/release/LCDSirPlus.exe artifact/LCDSirPlus.exe
+          Copy-Item LICENSE artifact/LICENSE.txt
+          $hash = (Get-FileHash artifact/LCDSirPlus.exe -Algorithm SHA256).Hash
+          "$hash  LCDSirPlus.exe" | Set-Content artifact/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LCDSirPlus-0.4.31-Cyrillic-win-x64
+          path: artifact/
+          if-no-files-found: error
