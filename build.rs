@@ -43,15 +43,11 @@ fn main() {
     let out_dir = std::path::PathBuf::from(
         std::env::var_os("OUT_DIR").expect("Cargo did not provide OUT_DIR"),
     );
+    // Cargo versions differ in the number of package/hash directories under build/.
     let build_dir = out_dir
-        .parent()
-        .and_then(std::path::Path::parent)
+        .ancestors()
+        .find(|path| path.file_name() == Some(std::ffi::OsStr::new("build")))
         .expect("unexpected Cargo OUT_DIR layout");
-    assert_eq!(
-        build_dir.file_name(),
-        Some(std::ffi::OsStr::new("build")),
-        "unexpected Cargo OUT_DIR layout"
-    );
     let profile_dir = build_dir
         .parent()
         .expect("Cargo OUT_DIR has no profile directory");
