@@ -604,15 +604,7 @@ impl Renderer {
                 self.text_slot(f, left, width, "MIC", text);
             }
             "AUDIO" => self.numeric_slot(f, left, width, "VOLUME", s.audio_volume, 0, "%"),
-            "AUDIO_SWITCH" => {
-                let title = match s.audio_output {
-                    Some(crate::model::AudioOutput::Speakers) => "ДИНАМИКИ",
-                    Some(crate::model::AudioOutput::Headphones) => "НАУШНИКИ",
-                    Some(crate::model::AudioOutput::Other) => "ДРУГОЕ",
-                    None => "ЗВУК",
-                };
-                self.numeric_slot(f, left, width, title, s.audio_volume, 0, "%");
-            }
+            "AUDIO_SWITCH" => audio_switch_slot(f, left, width, s),
             "SESSION_TIME" => self.text_slot(
                 f,
                 left,
@@ -1894,6 +1886,117 @@ fn discord_slot_text(
         suffix
     );
     (title, value)
+}
+
+// High-contrast 15x15 symbols designed for the physical monochrome LCD.
+// Use the full height of the lower slot; avoid letters requiring close reading.
+const HEADPHONES_ICON: [&str; 15] = [
+    ".....#####.....",
+    "...#########...",
+    "..###.....###..",
+    ".###.......###.",
+    ".##.........##.",
+    "##...........##",
+    "##...........##",
+    "##...........##",
+    "###.........###",
+    "####.......####",
+    "####.......####",
+    "####.......####",
+    "####.......####",
+    ".###.......###.",
+    ".###.......###.",
+];
+
+const SPEAKERS_ICON: [&str; 15] = [
+    ".....##........",
+    "....###....#...",
+    "...####.....#..",
+    "..#####......#.",
+    "#######..#...##",
+    "#######...#...#",
+    "#######...##..#",
+    "#######...##..#",
+    "#######...##..#",
+    "#######...#...#",
+    "#######..#...##",
+    "..#####......#.",
+    "...####.....#..",
+    "....###....#...",
+    ".....##........",
+];
+
+fn audio_switch_slot(f: &mut Frame, x: i32, w: i32, s: &Snapshot) {
+    use crate::model::AudioOutput;
+    let icon = match s.audio_output {
+        Some(AudioOutput::Speakers) => Some(&SPEAKERS_ICON),
+        Some(AudioOutput::Headphones) => Some(&HEADPHONES_ICON),
+        _ => None,
+    };
+    if let Some(icon) = icon {
+        for (dy, row) in icon.iter().enumerate() {
+            for (dx, pixel) in row.bytes().enumerate() {
+                if pixel == b'#' {
+                    f.set(x + dx as i32, 27 + dy as i32, true);
+                }
+            }
+        }
+    } else {
+        f.text_centered(x, 15, 30, "?", 2, true);
+    }
+    let tx = x + 16;
+    let tw = w - 16;
+    if metric_state(s.audio_volume) != DisplayState::Current {
+        f.text_centered(tx, tw, 30, "--", 2, true);
+        return;
+    }
+    let value = s.audio_volume.value.clamp(0.0, 100.0).round() as u32;
+    if value == 100 {
+        // All three digits stay at double size, with a small percent sign above.
+        f.text_right(tx + tw - 1, 27, "%", true);
+        f.text_centered(tx, tw, 32, "100", 2, true);
+    } else {
+        f.text_centered(tx, tw, 30, &format!("{value}%"), 2, true);
+    }
+}
+
+#[cfg(test)]
+mod audio_icon_tests {
+    use super::*;
+    use crate::model::AudioOutput;
+
+    #[test]
+    fn audio_switch_icons_are_distinct_and_confined() {
+        let now = SystemTime::now();
+        let mut snapshot = Snapshot::default();
+        let mut frames = Vec::new();
+        for output in [AudioOutput::Headphones, AudioOutput::Speakers] {
+            for volume in [0.0, 22.0, 99.0, 100.0] {
+                snapshot.audio_output = Some(output);
+                snapshot.audio_volume = Metric::valid(volume, now);
+                let mut frame = Frame::new();
+                audio_switch_slot(&mut frame, 81, 38, &snapshot);
+                assert!(frame.pixels.iter().any(|v| *v != 0));
+                for y in 0..43 {
+                    for x in 0..160 {
+                        if frame.get(x, y) {
+                            assert!((81..119).contains(&x) && (27..42).contains(&y));
+                        }
+                    }
+                }
+                if volume == 22.0 {
+                    frames.push(frame);
+                }
+            }
+        }
+        assert_eq!(frames.len(), 2);
+        assert!(!frames[0].equal(&frames[1]));
+        for y in 27..42 {
+            for x in 97..119 {
+                assert_eq!(frames[0].get(x, y), frames[1].get(x, y));
+            }
+        }
+    }
 }
 
 fn slot_bounds(i: usize) -> (i32, i32) {

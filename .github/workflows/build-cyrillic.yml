@@ -1,7 +1,7 @@
-name: Build LCDSirPlus Audio Switch
+name: Build LCDSirPlus Audio Icons
 on:
   push:
-    branches: [cyrillic-audio-switch]
+    branches: [cyrillic-audio-icons]
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,8 @@ jobs:
         run: cargo test --locked --bin LCDSirPlus russian_cyrillic_glyphs_and_weekdays_render
       - name: Test audio endpoint selection
         run: cargo test --locked --bin LCDSirPlus audio_switch_only_matches_requested_endpoints
+      - name: Test audio icons
+        run: cargo test --locked --bin LCDSirPlus audio_switch_icons_are_distinct_and_confined
       - name: Build executable
         run: cargo build --locked --release --bin LCDSirPlus
       - name: Prepare executable and checksum
@@ -35,6 +37,6 @@ jobs:
           "$hash  LCDSirPlus.exe" | Set-Content artifact/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: LCDSirPlus-0.4.31-Cyrillic-AudioSwitch-win-x64
+          name: LCDSirPlus-0.4.31-Cyrillic-AudioIcons-win-x64
           path: artifact/
           if-no-files-found: error
