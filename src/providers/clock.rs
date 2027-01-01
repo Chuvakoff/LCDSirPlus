@@ -100,6 +100,14 @@ pub fn read_with_seconds(date_format: &str, show_seconds: bool) -> ClockText {
     read_at(st, date_format, show_seconds)
 }
 
+/// Accessible layout uses a compact date and fixed 24-hour clock.
+pub fn read_large() -> ClockText {
+    let st = unsafe { GetLocalTime() };
+    let mut text = read_at(st, "dd.MM.yy dddd", false);
+    text.time = format!("{:02}:{:02}", st.wHour, st.wMinute);
+    text
+}
+
 fn read_at(st: SYSTEMTIME, date_format: &str, show_seconds: bool) -> ClockText {
     CLOCK_CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();

@@ -67,7 +67,7 @@ For display message meanings and setup tasks, see the
 | `config_refresh_ms` | `1000` (`auto`) | `100..60000` | Settings file check interval. |
 | `telemetry_interval_ms` | `300` (`auto`) | `100..10000` | Fast reading interval. |
 | `render_interval_ms` | `100` (`auto`) | `25..5000` | Screen update interval. |
-| `main_display` | `1` | integer `1`, `2`, or `3` | Main layout. |
+| `main_display` | `1` | integer `1`, `2`, `3`, or `4` | Main layout (4: large date, clock and CPU/GPU temperature). |
 | `network_bars_swap` | `0` | boolean | Main-display network bar order (`0` = IN on top and OUT below; `1` = OUT on top and IN below in layouts 2 and 3). |
 | `preview_mode` | `auto` | `auto`, `always`, `never` | Initial preview visibility. |
 | `preview_scale` | `4` | integer `1..10`; restart required | Preview size. |

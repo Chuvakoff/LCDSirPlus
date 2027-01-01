@@ -1092,7 +1092,7 @@ mod tests {
 
     #[test]
     fn main_display_accepts_only_current_integer_layouts() {
-        for value in 1..=3 {
+        for value in 1..=4 {
             assert_eq!(
                 parse_standalone(format!("main_display {value}\n").as_bytes())
                     .unwrap()
@@ -1100,7 +1100,7 @@ mod tests {
                 value
             );
         }
-        for value in ["0", "4", "1.5", "9223372036854775808"] {
+        for value in ["0", "5", "1.5", "9223372036854775808"] {
             assert!(
                 parse_standalone(format!("main_display {value}\n").as_bytes()).is_err(),
                 "accepted {value}"

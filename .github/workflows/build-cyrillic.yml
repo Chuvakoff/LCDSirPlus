@@ -1,7 +1,7 @@
-name: Build LCDSirPlus Audio Mute
+name: Build LCDSirPlus Large Display
 on:
   push:
-    branches: [cyrillic-audio-mute]
+    branches: [cyrillic-large-display]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,12 @@ jobs:
         run: cargo test --locked --bin LCDSirPlus audio_switch_mute_slash_tracks_playback_only
       - name: Test audio state projection
         run: cargo test --locked --bin LCDSirPlus audio_projection_keeps_each_endpoint_independent
+      - name: Test large display layout
+        run: cargo test --locked --bin LCDSirPlus large_display_header_temperatures_and_audio_fit
+      - name: Test layout configuration
+        run: cargo test --locked --bin LCDSirPlus main_display_accepts_only_current_integer_layouts
+      - name: Test legacy framebuffer
+        run: cargo test --locked --bin LCDSirPlus render_is_deterministic_and_matches_golden
       - name: Build executable
         run: cargo build --locked --release --bin LCDSirPlus
       - name: Prepare executable and checksum
@@ -41,6 +47,6 @@ jobs:
           "$hash  LCDSirPlus.exe" | Set-Content artifact/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: LCDSirPlus-0.4.31-Cyrillic-AudioMute-win-x64
+          name: LCDSirPlus-0.4.31-Cyrillic-LargeDisplay-win-x64
           path: artifact/
           if-no-files-found: error

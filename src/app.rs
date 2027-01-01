@@ -1188,7 +1188,7 @@ fn module_extended_consumers(module: &str) -> &'static [&'static str] {
 /// metrics, so they consume `net`.
 fn main_display_extended_consumers(main_display: i32) -> &'static [&'static str] {
     match main_display {
-        1 => &[],
+        1 | 4 => &[],
         _ => &["net"],
     }
 }
@@ -1615,7 +1615,11 @@ fn build_snapshot(
     discord: &DiscordState,
 ) -> Snapshot {
     let now = SystemTime::now();
-    let clock = clock::read_with_seconds(&cfg.date_format, cfg.clock_time_format == "HH:mm:ss");
+    let clock = if cfg.main_display == 4 {
+        clock::read_large()
+    } else {
+        clock::read_with_seconds(&cfg.date_format, cfg.clock_time_format == "HH:mm:ss")
+    };
     let per_lp = cpu_provider.update();
     let total_load = (!per_lp.is_empty()).then(|| per_lp.iter().sum::<f64>() / per_lp.len() as f64);
 

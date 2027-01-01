@@ -454,7 +454,7 @@ pub fn validate(c: &Config) -> Result<(), String> {
         25,
         5000,
     )?;
-    check_range_i32("main_display", c.main_display, 1, 3)?;
+    check_range_i32("main_display", c.main_display, 1, 4)?;
     if !matches!(c.preview_mode.as_str(), "auto" | "always" | "never") {
         return Err("preview_mode must be auto, always, or never".into());
     }

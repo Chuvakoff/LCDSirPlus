@@ -171,6 +171,10 @@ impl Renderer {
     }
 
     fn dashboard(&mut self, f: &mut Frame, s: &Snapshot, v: &View, opts: &OverlayOptions<'_>) {
+        if opts.main_display == 4 {
+            self.large_dashboard(f, s, v, opts);
+            return;
+        }
         let mut date = s.date_text.clone();
         if text_width(&date, 1) + text_width(&s.time_text, 1) + 3 > WIDTH as i32 {
             date = s.date_short_text.clone();
@@ -221,6 +225,55 @@ impl Renderer {
         for i in 0..4usize {
             self.slot(f, i, &v.slot_modules[i], s, opts, v);
         }
+    }
+
+    // 160x43: 10px large header, two compact 5px bar rows, and the
+    // unchanged 17px bottom slots (including the tested audio switch).
+    fn large_dashboard(&mut self, f: &mut Frame, s: &Snapshot, v: &View, opts: &OverlayOptions<'_>) {
+        let (date, day, time) = large_clock_parts(s);
+        f.text_scaled(1, 0, &date, 2, true);
+        f.text_centered(65, 54, 0, &day, 2, true);
+        f.text_centered(121, 38, 0, &time, 2, true);
+        f.h_line(0, 159, 10, true);
+        f.v_line(79, 11, 24, true);
+        self.compact_load_bar(f, 1, 12, "CPU",
+            canonical_percent_metric(&s.readings, MetricKey::CPUUtilization, ""));
+        self.compact_load_bar(f, 1, 19, "RAM",
+            canonical_percent_metric(&s.readings, MetricKey::RAMUtilization, ""));
+        self.compact_load_bar(f, 81, 12, "GPU",
+            canonical_percent_metric(&s.readings, MetricKey::GPUUtilization, ""));
+        self.compact_load_bar(f, 81, 19, "VRAM",
+            canonical_percent_metric(&s.readings, MetricKey::VRAMUtilization, ""));
+        f.h_line(0, 159, 25, true);
+        for x in [39, 79, 119] {
+            f.v_line(x, 26, 42, true);
+        }
+        for i in 0..4usize {
+            self.slot(f, i, &v.slot_modules[i], s, opts, v);
+        }
+    }
+
+    fn compact_load_bar(&mut self, f: &mut Frame, x: i32, y: i32, label: &str, metric: Metric) {
+        f.text(x, y, label, true);
+        let bx = x + 18;
+        let bw = 59;
+        f.rect(bx, y, bw, 5, true);
+        let p = metric_percent(&metric);
+        if p < 0 {
+            self.metric_placeholder(f, bx + 1, y + 1, bw - 2, 3, metric.valid && metric.stale);
+        } else {
+            f.fill_rect(bx + 1, y + 1, (bw - 2) * p / 100, 3, true);
+        }
+    }
+
+    fn large_temperature_slot(&mut self, f: &mut Frame, x: i32, w: i32, label: &str, metric: Metric) {
+        self.label(f, x, w, label);
+        let value = if metric_state(metric) == DisplayState::Current {
+            format_bounded_number("", metric.value, 0, "\u{00B0}", w / 2)
+        } else {
+            "--".into()
+        };
+        f.text_centered(x, w, 32, &value, 2, true);
     }
 
     fn main_display_2(&mut self, f: &mut Frame, s: &Snapshot, opts: &OverlayOptions<'_>) {
@@ -514,6 +567,10 @@ impl Renderer {
             "FRAME_TIME" => {
                 self.graph_slot(f, left, width, "FT", s.game.frame_time_ms, "frame", "MS")
             }
+            "CPU_TEMP" if opts.main_display == 4 =>
+                self.large_temperature_slot(f, left, width, "CPU", s.cpu_temp),
+            "GPU_TEMP" if opts.main_display == 4 =>
+                self.large_temperature_slot(f, left, width, "GPU", s.gpu_temp),
             "CPU_TEMP" => self.numeric_slot(f, left, width, "CPU TEMP", s.cpu_temp, 0, "\u{00B0}"),
             "GPU_TEMP" => self.numeric_slot(f, left, width, "GPU TEMP", s.gpu_temp, 0, "\u{00B0}"),
             "CPU_LOAD" => self.numeric_slot(
@@ -2044,6 +2101,24 @@ mod audio_icon_tests {
     }
 }
 
+// At scale 2: 8 date characters, up to 7 weekday characters, 5 time
+// characters. The rare longer weekday gets its locale's short name.
+fn large_clock_parts(s: &Snapshot) -> (String, String, String) {
+    let mut parts = s.date_text.split_whitespace();
+    let date = parts.next().unwrap_or("");
+    let weekday = parts.collect::<Vec<_>>().join(" ");
+    let short_weekday = s.date_short_text.split_whitespace().nth(1).unwrap_or("");
+    let weekday = if weekday.chars().count() > 7 {
+        if short_weekday.is_empty() { weekday.chars().take(3).collect() }
+        else { short_weekday.to_string() }
+    } else { weekday };
+    (
+        fit_text(date, 62, 2),
+        fit_text(&weekday, 54, 2),
+        fit_text(&s.time_text.chars().take(5).collect::<String>(), 38, 2),
+    )
+}
+
 fn slot_bounds(i: usize) -> (i32, i32) {
     let x = (i * 40) as i32;
     let w = if i == 3 { 41 } else { 40 };
@@ -2699,6 +2774,42 @@ mod tests {
     }
 
     #[test]
+    fn large_display_header_temperatures_and_audio_fit() {
+        let mut snapshot = sample_snapshot();
+        snapshot.date_text = "01.01.27 пятница".into();
+        snapshot.date_short_text = "2027-01-01 пт".into();
+        snapshot.time_text = "20:10".into();
+        snapshot.audio_output = Some(crate::model::AudioOutput::Headphones);
+        snapshot.audio_output_muted = Some(true);
+        snapshot.audio_volume = Metric::valid(22.0, snapshot.now.unwrap());
+        let view = View {
+            slot_modules: ["CPU_TEMP".into(), "GPU_TEMP".into(), "AUDIO_SWITCH".into(), "NET_IN_GRAPH".into()],
+            ..Default::default()
+        };
+        let opts = OverlayOptions { main_display: 4, network_graph_ceiling_download_mbps: 200.0, ..Default::default() };
+        let frame = Renderer::new().render(&snapshot, opts, &view);
+        let legacy = Renderer::new().render(&snapshot, OverlayOptions { main_display: 1, ..opts }, &view);
+        assert_eq!(large_clock_parts(&snapshot), ("01.01.27".into(), "пятница".into(), "20:10".into()));
+        for x in 0..160 {
+            assert!(frame.get(x, 10) && frame.get(x, 25));
+        }
+        // The existing audio icon, mute slash and network history remain pixel-identical.
+        for y in 26..43 {
+            for x in 80..160 {
+                assert_eq!(frame.get(x, y), legacy.get(x, y));
+            }
+        }
+        for y in 32..42 {
+            assert!((1..39).any(|x| frame.get(x, y)));
+            assert!((41..79).any(|x| frame.get(x, y)));
+        }
+        snapshot.date_text = "04.01.27 понедельник".into();
+        snapshot.date_short_text = "2027-01-04 пн".into();
+        assert_eq!(large_clock_parts(&snapshot).1, "пн");
+        assert!(text_width(&large_clock_parts(&snapshot).1, 2) <= 54);
+    }
+
+    #[test]
     fn render_is_deterministic_and_matches_golden() {
         let s = sample_snapshot();
         let a = render_dashboard(&s);
@@ -3033,7 +3144,7 @@ mod tests {
         }
         assert!(!single_3.equal(&layout_3));
         assert!(
-            render_main_display(&snapshot, 4, 1000.0).equal(&layout_1_single),
+            render_main_display(&snapshot, 5, 1000.0).equal(&layout_1_single),
             "unknown layouts fall back to layout 1"
         );
     }
