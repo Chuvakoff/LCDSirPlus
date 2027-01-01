@@ -267,13 +267,21 @@ impl Renderer {
     }
 
     fn large_temperature_slot(&mut self, f: &mut Frame, x: i32, w: i32, label: &str, metric: Metric) {
-        self.label(f, x, w, label);
+        // Three stacked 3x5 glyphs fit the full 17-pixel slot height.
+        for (row, ch) in label.chars().enumerate() {
+            f.text(x + 1, 26 + row as i32 * 6, &ch.to_string(), true);
+        }
+        let number_x = x + 6;
+        let number_w = w - 6;
         let value = if metric_state(metric) == DisplayState::Current {
-            format_bounded_number("", metric.value, 0, "\u{00B0}", w / 2)
+            format_bounded_number("", metric.value, 0, "", number_w / 2)
         } else {
             "--".into()
         };
-        f.text_centered(x, w, 32, &value, 2, true);
+        // Two digits use 3x scale; wider values (e.g. 100) retain all digits at 2x.
+        let scale = if text_width(&value, 3) <= number_w { 3 } else { 2 };
+        let y = 26 + (17 - 5 * scale) / 2;
+        f.text_centered(number_x, number_w, y, &value, scale, true);
     }
 
     fn main_display_2(&mut self, f: &mut Frame, s: &Snapshot, opts: &OverlayOptions<'_>) {
@@ -2108,13 +2116,22 @@ fn large_clock_parts(s: &Snapshot) -> (String, String, String) {
     let date = parts.next().unwrap_or("");
     let weekday = parts.collect::<Vec<_>>().join(" ");
     let short_weekday = s.date_short_text.split_whitespace().nth(1).unwrap_or("");
-    let weekday = if weekday.chars().count() > 7 {
-        if short_weekday.is_empty() { weekday.chars().take(3).collect() }
-        else { short_weekday.to_string() }
-    } else { weekday };
+    let weekday = match weekday.to_lowercase().as_str() {
+        "понедельник" | "пн" | "monday" | "mon" => "ПН".to_string(),
+        "вторник" | "вт" | "tuesday" | "tue" => "ВТ".to_string(),
+        "среда" | "ср" | "wednesday" | "wed" => "СР".to_string(),
+        "четверг" | "чт" | "thursday" | "thu" => "ЧТ".to_string(),
+        "пятница" | "пт" | "friday" | "fri" => "ПТ".to_string(),
+        "суббота" | "сб" | "saturday" | "sat" => "СБ".to_string(),
+        "воскресенье" | "вс" | "sunday" | "sun" => "ВС".to_string(),
+        _ => {
+            let source = if short_weekday.is_empty() { &weekday } else { short_weekday };
+            source.chars().take(2).flat_map(char::to_uppercase).collect()
+        }
+    };
     (
         fit_text(date, 62, 2),
-        fit_text(&weekday, 54, 2),
+        fit_text(&weekday, 14, 2),
         fit_text(&s.time_text.chars().take(5).collect::<String>(), 38, 2),
     )
 }
@@ -2789,7 +2806,7 @@ mod tests {
         let opts = OverlayOptions { main_display: 4, network_graph_ceiling_download_mbps: 200.0, ..Default::default() };
         let frame = Renderer::new().render(&snapshot, opts, &view);
         let legacy = Renderer::new().render(&snapshot, OverlayOptions { main_display: 1, ..opts }, &view);
-        assert_eq!(large_clock_parts(&snapshot), ("01.01.27".into(), "пятница".into(), "20:10".into()));
+        assert_eq!(large_clock_parts(&snapshot), ("01.01.27".into(), "ПТ".into(), "20:10".into()));
         for x in 0..160 {
             assert!(frame.get(x, 10) && frame.get(x, 25));
         }
@@ -2799,14 +2816,47 @@ mod tests {
                 assert_eq!(frame.get(x, y), legacy.get(x, y));
             }
         }
-        for y in 32..42 {
-            assert!((1..39).any(|x| frame.get(x, y)));
-            assert!((41..79).any(|x| frame.get(x, y)));
+        // Exact two-letter header and clear gaps between the three groups.
+        let mut expected = Frame::new();
+        expected.text_scaled(1, 0, "01.01.27", 2, true);
+        expected.text_centered(65, 54, 0, "ПТ", 2, true);
+        expected.text_centered(121, 38, 0, "20:10", 2, true);
+        for y in 0..10 {
+            for x in 0..160 {
+                assert_eq!(frame.get(x, y), expected.get(x, y), "header at {x},{y}");
+            }
         }
-        snapshot.date_text = "04.01.27 понедельник".into();
-        snapshot.date_short_text = "2027-01-04 пн".into();
-        assert_eq!(large_clock_parts(&snapshot).1, "пн");
-        assert!(text_width(&large_clock_parts(&snapshot).1, 2) <= 54);
+        for (day, short) in [
+            ("понедельник", "ПН"), ("вторник", "ВТ"), ("среда", "СР"),
+            ("четверг", "ЧТ"), ("пятница", "ПТ"), ("суббота", "СБ"),
+            ("воскресенье", "ВС"),
+        ] {
+            snapshot.date_text = format!("01.01.27 {day}");
+            assert_eq!(large_clock_parts(&snapshot).1, short);
+            assert_eq!(text_width(short, 2), 14);
+        }
+        // Stacked labels, 3x temperatures, and no degree glyph.
+        let mut expected = Frame::new();
+        for (x, label, value) in [(1, "CPU", "68"), (41, "GPU", "74")] {
+            for (row, ch) in label.chars().enumerate() {
+                expected.text(x + 1, 26 + row as i32 * 6, &ch.to_string(), true);
+            }
+            expected.text_centered(x + 6, 32, 27, value, 3, true);
+        }
+        for y in 26..43 {
+            for x in (1..39).chain(41..79) {
+                assert_eq!(frame.get(x, y), expected.get(x, y), "temperature at {x},{y}");
+            }
+        }
+        // At 100 C keep every digit, using 2x instead of clipping.
+        let mut actual = Frame::new();
+        let mut expected = Frame::new();
+        Renderer::new().large_temperature_slot(&mut actual, 1, 38, "CPU", Metric::valid(100.0, snapshot.now.unwrap()));
+        for (row, ch) in "CPU".chars().enumerate() {
+            expected.text(2, 26 + row as i32 * 6, &ch.to_string(), true);
+        }
+        expected.text_centered(7, 32, 29, "100", 2, true);
+        assert!(actual.equal(&expected));
     }
 
     #[test]

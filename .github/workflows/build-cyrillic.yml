@@ -1,4 +1,4 @@
-name: Build LCDSirPlus Large Display
+name: Build LCDSirPlus Large Display TEST 2
 on:
   push:
     branches: [cyrillic-large-display]
@@ -47,6 +47,6 @@ jobs:
           "$hash  LCDSirPlus.exe" | Set-Content artifact/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: LCDSirPlus-0.4.31-Cyrillic-LargeDisplay-win-x64
+          name: LCDSirPlus-0.4.31-Cyrillic-LargeDisplay-TEST2-win-x64
           path: artifact/
           if-no-files-found: error
