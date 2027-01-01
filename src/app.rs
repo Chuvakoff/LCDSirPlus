@@ -1780,10 +1780,12 @@ fn apply_telemetry(snapshot: &mut Snapshot, telemetry: &crate::telemetry::Update
     // Audio endpoint state.
     snapshot.audio_volume = Metric::default();
     snapshot.audio_output = None;
+    snapshot.audio_output_muted = None;
     snapshot.microphone_known = false;
     snapshot.microphone_muted = false;
     if let Some(audio) = &telemetry.audio {
         snapshot.audio_output = audio.output;
+        snapshot.audio_output_muted = audio.output_muted;
         if let Some(volume) = audio.volume_percent {
             snapshot.audio_volume =
                 Metric::valid(volume, telemetry.audio_sampled_at.unwrap_or(now));
@@ -2825,6 +2827,7 @@ mod tests {
         let mut update = crate::telemetry::Update {
             audio: Some(crate::providers::audio::AudioState {
                 volume_percent: None,
+                output_muted: Some(false),
                 mic_muted: Some(true),
                 output: None,
             }),
@@ -2834,8 +2837,10 @@ mod tests {
         apply_telemetry(&mut snapshot, &update, now);
         assert!(!snapshot.audio_volume.valid);
         assert!(snapshot.microphone_known && snapshot.microphone_muted);
+        assert_eq!(snapshot.audio_output_muted, Some(false));
         update.audio = Some(crate::providers::audio::AudioState {
             volume_percent: Some(0.0),
+            output_muted: Some(true),
             mic_muted: None,
             output: None,
         });
@@ -2843,6 +2848,10 @@ mod tests {
         assert!(snapshot.audio_volume.valid);
         assert_eq!(snapshot.audio_volume.value, 0.0);
         assert!(!snapshot.microphone_known && !snapshot.microphone_muted);
+        assert_eq!(snapshot.audio_output_muted, Some(true));
+        update.audio = None;
+        apply_telemetry(&mut snapshot, &update, now);
+        assert_eq!(snapshot.audio_output_muted, None);
     }
 
     #[test]

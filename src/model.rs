@@ -398,6 +398,7 @@ pub struct Snapshot {
     pub packet_loss: Metric,
     pub audio_volume: Metric,
     pub audio_output: Option<AudioOutput>,
+    pub audio_output_muted: Option<bool>,
     pub microphone_known: bool,
     pub microphone_muted: bool,
     pub game: GameStats,

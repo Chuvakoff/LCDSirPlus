@@ -18,6 +18,7 @@ use windows::Win32::System::Com::{
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AudioState {
     pub volume_percent: Option<f64>,
+    pub output_muted: Option<bool>,
     pub mic_muted: Option<bool>,
     pub output: Option<AudioOutput>,
 }
@@ -63,16 +64,22 @@ fn endpoint_volume(dataflow: EDataFlow) -> windows::core::Result<IAudioEndpointV
 
 pub fn read() -> Result<AudioState, String> {
     unsafe {
-        let volume =
-            endpoint_volume(EDataFlow(0)).and_then(|output| output.GetMasterVolumeLevelScalar());
+        let output = endpoint_volume(EDataFlow(0));
+        let output_muted = output.as_ref().ok()
+            .and_then(|endpoint| endpoint.GetMute().ok())
+            .map(|mute| mute.as_bool());
+        let volume = output.and_then(|endpoint| endpoint.GetMasterVolumeLevelScalar());
         let mute = endpoint_volume(EDataFlow(1)).and_then(|mic| mic.GetMute());
         if let (Err(output), Err(input)) = (&volume, &mute) {
-            return Err(format!("output volume: {output}; microphone mute: {input}"));
+            if output_muted.is_none() {
+                return Err(format!("output volume: {output}; microphone mute: {input}"));
+            }
         }
         Ok(AudioState {
             volume_percent: volume
                 .ok()
                 .map(|volume| (f64::from(volume) * 100.0).clamp(0.0, 100.0)),
+            output_muted,
             mic_muted: mute.ok().map(|mute| mute.as_bool()),
             output: default_output().ok(),
         })

@@ -5922,6 +5922,7 @@ mod tests {
         worker.controller_attempt = Some(base);
         worker.update.audio = Some(audio::AudioState {
             volume_percent: Some(75.0),
+            output_muted: None,
             mic_muted: Some(false),
             output: None,
         });

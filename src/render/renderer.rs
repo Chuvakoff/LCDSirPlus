@@ -1944,6 +1944,19 @@ fn audio_switch_slot(f: &mut Frame, x: i32, w: i32, s: &Snapshot) {
     } else {
         f.text_centered(x, 15, 30, "?", 2, true);
     }
+    // Contrast outline makes the diagonal visible over either filled icon.
+    // Use actual playback mute, never microphone mute or volume == 0.
+    if s.audio_output_muted == Some(true) {
+        for dy in 0..15i32 {
+            let dx = 14 - dy;
+            for offset in -2..=1 {
+                let px = dx + offset;
+                if (0..15).contains(&px) {
+                    f.set(x + px, 27 + dy, offset == -1 || offset == 0);
+                }
+            }
+        }
+    }
     let tx = x + 16;
     let tw = w - 16;
     if metric_state(s.audio_volume) != DisplayState::Current {
@@ -1964,6 +1977,38 @@ fn audio_switch_slot(f: &mut Frame, x: i32, w: i32, s: &Snapshot) {
 mod audio_icon_tests {
     use super::*;
     use crate::model::AudioOutput;
+
+    #[test]
+    fn audio_switch_mute_slash_tracks_playback_only() {
+        let mut snapshot = Snapshot::default();
+        snapshot.audio_volume = Metric::valid(22.0, SystemTime::now());
+        for output in [AudioOutput::Speakers, AudioOutput::Headphones] {
+            snapshot.audio_output = Some(output);
+            snapshot.audio_output_muted = Some(false);
+            snapshot.microphone_muted = true;
+            let mut normal = Frame::new();
+            audio_switch_slot(&mut normal, 81, 38, &snapshot);
+            snapshot.audio_output_muted = Some(true);
+            snapshot.microphone_muted = false;
+            let mut muted = Frame::new();
+            audio_switch_slot(&mut muted, 81, 38, &snapshot);
+            assert!(!normal.equal(&muted));
+            for y in 0..43 {
+                for x in 0..160 {
+                    if !(81..96).contains(&x) || !(27..42).contains(&y) {
+                        assert_eq!(normal.get(x, y), muted.get(x, y));
+                    }
+                }
+            }
+            for dy in 0..15 {
+                assert!(muted.get(81 + 14 - dy, 27 + dy));
+            }
+            snapshot.audio_output_muted = None;
+            let mut unknown = Frame::new();
+            audio_switch_slot(&mut unknown, 81, 38, &snapshot);
+            assert!(unknown.equal(&normal));
+        }
+    }
 
     #[test]
     fn audio_switch_icons_are_distinct_and_confined() {
