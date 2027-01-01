@@ -113,9 +113,9 @@ fn device_name(device: &IMMDevice) -> windows::core::Result<String> {
 fn device_id(device: &IMMDevice) -> windows::core::Result<String> {
     unsafe {
         let id = device.GetId()?;
-        let result = id.to_string();
+        let result = String::from_utf16_lossy(id.as_wide());
         CoTaskMemFree(Some(id.0.cast()));
-        result
+        Ok(result)
     }
 }
 
@@ -126,9 +126,13 @@ fn default_output() -> windows::core::Result<AudioOutput> {
 
 // Undocumented Windows audio policy COM interface. Only SetDefaultEndpoint
 // is invoked. A failure is logged instead of selecting an unrelated endpoint.
-windows::core::imp::define_interface!(
-    IPolicyConfig, IPolicyConfig_Vtbl, 0xf8679f50_850a_41cf_9c72_430f290290c8
-);
+#[repr(transparent)]
+#[derive(Clone)]
+struct IPolicyConfig(windows::core::IUnknown);
+unsafe impl Interface for IPolicyConfig {
+    type Vtable = IPolicyConfig_Vtbl;
+    const IID: GUID = GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f290290c8);
+}
 #[repr(C)]
 #[allow(non_camel_case_types)]
 pub struct IPolicyConfig_Vtbl {
