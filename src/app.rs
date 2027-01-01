@@ -672,7 +672,9 @@ pub fn run(opts: RunOptions) -> Result<i32, (i32, String)> {
                     // WO-REMOVE-ALERTS: the preview cycle is the ordinary slot action;
                     // the retired acknowledgement detour owned no input any more.
                     let delta: i64 = if backward { -1 } else { 1 };
-                    slots.cycle(slot, delta);
+                    if !try_audio_switch(&slots, slot, &cfg) {
+                        slots.cycle(slot, delta);
+                    }
                     hang_action.cancel();
                     hang_owner.invalidate();
                     if let Some(audit) = hang_owner.bind(&slots, &mut hang_hold) {
@@ -1162,7 +1164,7 @@ fn preview_for_backend(cfg: &Config, state: &BackendState) -> bool {
 /// this word, and the retired gated-word alert leg is gone with it.
 fn module_extended_consumers(module: &str) -> &'static [&'static str] {
     match module.to_ascii_uppercase().as_str() {
-        "AUDIO" | "MIC_STATUS" => &["audio"],
+        "AUDIO" | "MIC_STATUS" | "AUDIO_SWITCH" => &["audio"],
         "CONTROLLER_BATTERY" => &["controller"],
         "NET_IN" | "NET_OUT" | "NET_BOTH" | "NET_IN_GRAPH" | "NET_OUT_GRAPH" | "NET_GRAPH" => {
             &["net"]
@@ -1777,9 +1779,11 @@ fn apply_telemetry(snapshot: &mut Snapshot, telemetry: &crate::telemetry::Update
 
     // Audio endpoint state.
     snapshot.audio_volume = Metric::default();
+    snapshot.audio_output = None;
     snapshot.microphone_known = false;
     snapshot.microphone_muted = false;
     if let Some(audio) = &telemetry.audio {
+        snapshot.audio_output = audio.output;
         if let Some(volume) = audio.volume_percent {
             snapshot.audio_volume =
                 Metric::valid(volume, telemetry.audio_sampled_at.unwrap_or(now));
@@ -1963,6 +1967,20 @@ where
     })
 }
 
+fn try_audio_switch(slots: &Manager, slot: usize, cfg: &Config) -> bool {
+    if slots.current(slot) != "AUDIO_SWITCH" {
+        return false;
+    }
+    if cfg.audio_enabled && !cfg.safe_mode {
+        if let Err(err) = crate::providers::audio::toggle_output() {
+            crate::log_warn!("audio switch failed: {}", err);
+        } else {
+            crate::log_info!("audio output switched");
+        }
+    }
+    true
+}
+
 fn dispatch_hold_command(
     command: hang::HoldCommand,
     hold: &mut hang::HoldState,
@@ -1975,6 +1993,9 @@ fn dispatch_hold_command(
         hang::HoldCommand::Cycle { index, backward } => {
             // WO-REMOVE-ALERTS: the retired acknowledgement detour is gone, so a release on
             // any button, slot 4 (index 3) included, is the ordinary slot cycle.
+            if try_audio_switch(slots, index, cfg) {
+                return false;
+            }
             let module = slots.cycle(index, if backward { -1 } else { 1 });
             crate::log_debug!("button {} -> slot module {}", index + 1, module);
             return index < 4;
@@ -2805,6 +2826,7 @@ mod tests {
             audio: Some(crate::providers::audio::AudioState {
                 volume_percent: None,
                 mic_muted: Some(true),
+                output: None,
             }),
             audio_sampled_at: Some(now),
             ..Default::default()
@@ -2815,6 +2837,7 @@ mod tests {
         update.audio = Some(crate::providers::audio::AudioState {
             volume_percent: Some(0.0),
             mic_muted: None,
+            output: None,
         });
         apply_telemetry(&mut snapshot, &update, now);
         assert!(snapshot.audio_volume.valid);

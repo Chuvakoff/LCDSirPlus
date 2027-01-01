@@ -368,6 +368,13 @@ pub struct SystemBattery {
     pub sampled_at: Option<SystemTime>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AudioOutput {
+    Speakers,
+    Headphones,
+    Other,
+}
+
 /// Full display input for one render tick.
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
@@ -390,6 +397,7 @@ pub struct Snapshot {
     pub jitter_ms: Metric,
     pub packet_loss: Metric,
     pub audio_volume: Metric,
+    pub audio_output: Option<AudioOutput>,
     pub microphone_known: bool,
     pub microphone_muted: bool,
     pub game: GameStats,

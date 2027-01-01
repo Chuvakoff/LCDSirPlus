@@ -604,6 +604,15 @@ impl Renderer {
                 self.text_slot(f, left, width, "MIC", text);
             }
             "AUDIO" => self.numeric_slot(f, left, width, "VOLUME", s.audio_volume, 0, "%"),
+            "AUDIO_SWITCH" => {
+                let title = match s.audio_output {
+                    Some(crate::model::AudioOutput::Speakers) => "ДИНАМИКИ",
+                    Some(crate::model::AudioOutput::Headphones) => "НАУШНИКИ",
+                    Some(crate::model::AudioOutput::Other) => "ДРУГОЕ",
+                    None => "ЗВУК",
+                };
+                self.numeric_slot(f, left, width, title, s.audio_volume, 0, "%");
+            }
             "SESSION_TIME" => self.text_slot(
                 f,
                 left,

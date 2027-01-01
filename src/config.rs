@@ -105,6 +105,7 @@ pub const MODULES: &[&str] = &[
     "PACKET_LOSS",
     "MIC_STATUS",
     "AUDIO",
+    "AUDIO_SWITCH",
     "SESSION_TIME",
     "SESSION_SUMMARY",
     "CLOCK",
@@ -1061,7 +1062,7 @@ mod tests {
 
     #[test]
     fn module_registry_is_exact_unique_and_case_insensitive() {
-        assert_eq!(MODULES.len(), 51);
+        assert_eq!(MODULES.len(), 52);
         let unique: std::collections::HashSet<_> = MODULES.iter().collect();
         assert_eq!(unique.len(), MODULES.len());
         assert!(MODULES

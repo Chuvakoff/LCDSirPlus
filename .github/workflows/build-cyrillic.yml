@@ -1,7 +1,7 @@
-name: Build LCDSirPlus Cyrillic
+name: Build LCDSirPlus Audio Switch
 on:
   push:
-    branches: [cyrillic-lcd]
+    branches: [cyrillic-audio-switch]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,8 @@ jobs:
           rustc --version
       - name: Test Russian glyphs
         run: cargo test --locked --bin LCDSirPlus russian_cyrillic_glyphs_and_weekdays_render
+      - name: Test audio endpoint selection
+        run: cargo test --locked --bin LCDSirPlus audio_switch_only_matches_requested_endpoints
       - name: Build executable
         run: cargo build --locked --release --bin LCDSirPlus
       - name: Prepare executable and checksum
@@ -33,6 +35,6 @@ jobs:
           "$hash  LCDSirPlus.exe" | Set-Content artifact/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
-          name: LCDSirPlus-0.4.31-Cyrillic-win-x64
+          name: LCDSirPlus-0.4.31-Cyrillic-AudioSwitch-win-x64
           path: artifact/
           if-no-files-found: error

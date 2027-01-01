@@ -5923,6 +5923,7 @@ mod tests {
         worker.update.audio = Some(audio::AudioState {
             volume_percent: Some(75.0),
             mic_muted: Some(false),
+            output: None,
         });
         worker.update.audio_sampled_at = Some(at);
         worker.update.net = Some(netif::NetThroughput {

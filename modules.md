@@ -31,6 +31,7 @@ that names either one is rejected and the last valid configuration stays active.
 | `PACKET_LOSS` | Shows the percentage of failed checks. What you need: The optional network probe, enabled and configured separately. |
 | `MIC_STATUS` | Shows LIVE or MUTED. What you need: Built into Windows and LCDSirPlus; no extra software. |
 | `AUDIO` | Shows default output volume. What you need: Built into Windows and LCDSirPlus; no extra software. |
+| `AUDIO_SWITCH` | Russian name and volume of current playback output. Press the slot button to switch between Realtek speakers and JBL Quantum 400 Game. Use `slot_2 AUDIO_SWITCH` in your configuration. |
 | `SESSION_TIME` | Shows active game-session time. What you need: PresentMon, included in the release packages. |
 | `SESSION_SUMMARY` | Shows session time and stutters. What you need: PresentMon, included in the release packages. |
 | `CLOCK` | Shows time using the Windows Short time format. What you need: Built into Windows and LCDSirPlus; no extra software. |
