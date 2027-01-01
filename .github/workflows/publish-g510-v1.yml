@@ -1,0 +1,52 @@
+name: Publish G510 Edition 1.0.0
+on:
+  push:
+    branches: [release-g510-v1]
+    paths:
+      - '.github/workflows/publish-g510-v1.yml'
+      - 'docs/G510-RELEASE-1.0.0.md'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download user-tested Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: LCDSirPlus-0.4.31-Cyrillic-LargeDisplay-TEST2-win-x64
+          run-id: 53162226982
+          github-token: ${{ github.token }}
+          path: artifact
+      - name: Verify tested executable and package release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd artifact
+          test -f LCDSirPlus.exe
+          test -f LICENSE.txt
+          expected="$(awk '{print tolower($1)}' SHA256SUMS.txt)"
+          actual="$(sha256sum LCDSirPlus.exe | awk '{print $1}')"
+          test "$expected" = "$actual"
+          zip -j ../LCDSirPlus-G510-Edition-1.0.0-win-x64.zip LCDSirPlus.exe LICENSE.txt SHA256SUMS.txt
+          cd ..
+          sha256sum LCDSirPlus-G510-Edition-1.0.0-win-x64.zip > LCDSirPlus-G510-Edition-1.0.0-win-x64.zip.sha256
+      - name: Publish tested commit and release assets
+        shell: bash
+        run: |
+          gh release create g510-v1.0.0 \
+            --target 526c8b4858e7f09dea1d860be60a98f25e2a046f \
+            --title "LCDSirPlus G510 Edition 1.0.0" \
+            --notes-file docs/G510-RELEASE-1.0.0.md \
+            --latest \
+            LCDSirPlus-G510-Edition-1.0.0-win-x64.zip \
+            LCDSirPlus-G510-Edition-1.0.0-win-x64.zip.sha256
